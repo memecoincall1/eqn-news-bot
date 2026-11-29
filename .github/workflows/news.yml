@@ -1,0 +1,46 @@
+name: EQN news bot
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # mỗi 5 phút (GitHub có thể trễ vài phút)
+  workflow_dispatch:         # cho phép bấm chạy tay để test
+
+permissions:
+  contents: write            # để lưu state.json lại vào repo
+
+concurrency:
+  group: eqn-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cài thư viện
+        run: pip install requests deep-translator
+
+      - name: Chạy bot một lượt
+        env:
+          RUN_ONCE: "1"
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Hai kênh nguồn, cách nhau dấu phẩy
+          EQN_CHANNEL: "tradfi,cz"
+          # Bộ lọc từ khoá chỉ áp dụng cho kênh tradfi; kênh cz đăng hết
+          EQN_KEYWORD_CHANNELS: "tradfi"
+          EQN_KEYWORDS: "Fed,FOMC,Powell,CPI,PPI,NFP,nonfarm,payrolls,inflation,interest rate,rate cut,rate hike,tariff,tariffs,Treasury,yield,recession,GDP,unemployment,jobless,Nasdaq,S&P 500,Dow,crash,plunge,plunges,surge,surges,soar,soars,bankruptcy,default,ETF,SEC,Trump"
+        run: python eqn_bot.py
+
+      - name: Lưu mốc tin đã xử lý
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet || (git commit -m "update state" && git push)
